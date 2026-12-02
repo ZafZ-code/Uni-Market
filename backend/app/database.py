@@ -1,18 +1,28 @@
+import os
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from dotenv import load_dotenv
+from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-DATA_DIR = BACKEND_DIR / "data"
-DATA_DIR.mkdir(exist_ok=True)
+load_dotenv(BACKEND_DIR / ".env")
 
-DATABASE_URL = f"sqlite:///{(DATA_DIR / 'uni_market.db').as_posix()}"
+DATABASE_URL = URL.create(
+    drivername="mysql+pymysql",
+    username=os.getenv("MYSQL_USER", "root"),
+    password=os.getenv("MYSQL_PASSWORD", ""),
+    host=os.getenv("MYSQL_HOST", "127.0.0.1"),
+    port=int(os.getenv("MYSQL_PORT", "3306")),
+    database=os.getenv("MYSQL_DATABASE", "uni_market"),
+    query={"charset": "utf8mb4"},
+)
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False},
+    pool_pre_ping=True,
+    pool_recycle=1800,
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 

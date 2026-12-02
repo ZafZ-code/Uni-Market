@@ -14,6 +14,6 @@ app = FastAPI(
 
 @app.get("/api/health", tags=["health"])
 def health_check(db: Session = Depends(get_db)) -> dict[str, str]:
-    """Check that the API is running and can reach its SQLite database."""
+    """Check that the API is running and can reach its MySQL database."""
     db.execute(text("SELECT 1"))
     return {"status": "ok", "database": "ok"}
