@@ -8,7 +8,7 @@ Start **MySQL** in XAMPP, or start your standalone MySQL Server service. Do not 
 
 ## 2. Create the database and tables
 
-In phpMyAdmin or MySQL Workbench, open the SQL editor, run the contents of `schema.sql`, and confirm that the `uni_market` database and its tables were created.
+In phpMyAdmin or MySQL Workbench, open the SQL editor and run `schema.sql` against a new or empty `uni_market` database. The script creates the tables and initial categories. It does not alter tables created by the earlier prototype schema; back up existing data and use a migration before replacing an existing database.
 
 ## 3. Configure FastAPI
 
@@ -34,4 +34,4 @@ uvicorn app.main:app --reload
 
 The API runs at <http://127.0.0.1:8000>. Interactive API documentation is at <http://127.0.0.1:8000/docs>. `GET /api/health` checks the API-to-MySQL connection.
 
-The SQL schema is managed with `schema.sql` for now. The API currently has only a health endpoint; listing, account, favorite, and messaging routes will be added next.
+The SQL schema is managed with `schema.sql` for now. The API currently has only a health endpoint; account, product, favorite, conversation, messaging, and moderation routes will be added next.
