@@ -12,3 +12,16 @@ def delete_category(db: Session, category_id: int):
     if not category: raise HTTPException(404, "Catégorie introuvable")
     if category.products: raise HTTPException(409, "Cette catégorie contient encore des annonces")
     db.delete(category); db.commit()
+
+def update_category(db: Session, category_id: int, name: str, description: str | None):
+    category = get_category(db, category_id)
+    if not category:
+        raise HTTPException(404, "Catégorie introuvable")
+    duplicate = db.scalar(select(Category).where(Category.name == name.strip(), Category.id != category_id))
+    if duplicate:
+        raise HTTPException(409, "Cette catégorie existe déjà")
+    category.name = name.strip()
+    category.description = description
+    db.commit()
+    db.refresh(category)
+    return category

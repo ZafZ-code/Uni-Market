@@ -40,6 +40,7 @@ function makeCard(product) {
   const heart = document.createElement('button');
   heart.type = 'button';
   heart.className = `um-fav${favoriteIds.has(product.id) ? ' active' : ''}`;
+  heart.dataset.productId = String(product.id);
   heart.setAttribute('aria-label', favoriteIds.has(product.id) ? 'Retirer des favoris' : 'Ajouter aux favoris');
   heart.setAttribute('aria-pressed', String(favoriteIds.has(product.id)));
   heart.innerHTML = `<i class="bi ${favoriteIds.has(product.id) ? 'bi-heart-fill' : 'bi-heart'}" aria-hidden="true"></i>`;
@@ -50,8 +51,9 @@ function makeCard(product) {
     }
     heart.disabled = true;
     try {
-      const response = await fetch(`${UM.apiBase}/products/${product.id}/favorite`, {
-        method: 'POST',
+      const isFavorite = heart.classList.contains('active');
+      const response = await fetch(`${UM.apiBase}/favorites/${product.id}`, {
+        method: isFavorite ? 'DELETE' : 'POST',
         headers: { Authorization: `Bearer ${UM.token}` }
       });
       const result = await response.json();

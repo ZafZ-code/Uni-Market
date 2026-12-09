@@ -28,7 +28,7 @@ window.UM = {
       nav.appendChild(item);
     };
 
-    if (!this.user) {
+    if (!this.token) {
       addLink('login.html', 'Connexion');
       addLink('register.html', 'Créer un compte', 'btn btn-success');
       return;
@@ -36,6 +36,10 @@ window.UM = {
 
     addLink('publier.html', 'Vendre', 'btn btn-success');
     addLink('messages.html', 'Messages');
+    addLink('favoris.html', 'Favoris');
+    if (this.user?.role === 'admin') {
+      addLink('admin.html', 'Administration');
+    }
     const item = document.createElement('li');
     item.className = 'nav-item dropdown';
     item.innerHTML = '<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-person-circle" aria-hidden="true"></i> <span></span></a>' +
@@ -47,6 +51,29 @@ window.UM = {
       location.href = 'index.html';
     });
     nav.appendChild(item);
+  },
+
+  async refreshCurrentUser() {
+    if (!this.token) {
+      localStorage.removeItem('um_user');
+      this.syncAuthNav();
+      return null;
+    }
+    try {
+      const response = await fetch(`${this.apiBase}/auth/me`, {
+        headers: { Authorization: `Bearer ${this.token}` }
+      });
+      if (!response.ok) throw new Error();
+      const user = await response.json();
+      localStorage.setItem('um_user', JSON.stringify(user));
+      this.syncAuthNav();
+      return user;
+    } catch {
+      localStorage.removeItem('um_access_token');
+      localStorage.removeItem('um_user');
+      this.syncAuthNav();
+      return null;
+    }
   },
 
   toast(text) {
@@ -65,6 +92,7 @@ window.UM = {
 };
 
 UM.syncAuthNav();
+UM.refreshCurrentUser();
 
 // Validation des formulaires
 document.querySelectorAll('form.needs-validation').forEach(form => {
@@ -93,15 +121,3 @@ document.querySelectorAll('.alert-success, .alert-info').forEach(alert => {
   setTimeout(() => bootstrap.Alert.getOrCreateInstance(alert).close(), 5000);
 });
 
-// Mode aperçu : aucun envoi réel (doit rester après les handlers ci-dessus)
-if (UM.preview) {
-  document.querySelectorAll('form[method="post"]').forEach(form => {
-    form.addEventListener('submit', event => {
-      if (event.defaultPrevented) return;
-      event.preventDefault();
-      if (!UM.previewActions.some(action => action(form))) {
-        UM.toast("Aperçu : rien n'a été enregistré (pas encore de serveur).");
-      }
-    });
-  });
-}

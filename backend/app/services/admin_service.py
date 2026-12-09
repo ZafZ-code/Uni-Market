@@ -1,11 +1,40 @@
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.models.report import Report
 from app.models.product import Product
 from app.models.user import User
 from app.repositories.user_repository import list_users
 def users(db: Session): return list_users(db)
+def dashboard_stats(db: Session):
+    return {
+        "total_users": db.scalar(select(func.count()).select_from(User)) or 0,
+        "total_admins": db.scalar(select(func.count()).select_from(User).where(User.role == "admin")) or 0,
+        "total_students": db.scalar(select(func.count()).select_from(User).where(User.role == "student")) or 0,
+        "total_products": db.scalar(select(func.count()).select_from(Product)) or 0,
+        "available_products": db.scalar(select(func.count()).select_from(Product).where(Product.status == "available")) or 0,
+        "sold_products": db.scalar(select(func.count()).select_from(Product).where(Product.status == "sold")) or 0,
+        "hidden_products": db.scalar(select(func.count()).select_from(Product).where(Product.status == "hidden")) or 0,
+        "pending_reports": db.scalar(select(func.count()).select_from(Report).where(Report.status == "pending")) or 0,
+    }
+def set_user_role(db: Session, user_id: int, role: str, acting_admin_id: int):
+    if role not in {"student", "admin"}:
+        raise HTTPException(422, "Rôle invalide")
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(404, "Utilisateur introuvable")
+    if user.role == "admin" and role == "student":
+        admin_count = db.scalar(select(func.count()).select_from(User).where(User.role == "admin")) or 0
+        if admin_count <= 1:
+            raise HTTPException(400, "Impossible de supprimer le dernier administrateur")
+    if user.id == acting_admin_id and role != "admin":
+        admin_count = db.scalar(select(func.count()).select_from(User).where(User.role == "admin")) or 0
+        if admin_count <= 1:
+            raise HTTPException(400, "Impossible de supprimer le dernier administrateur")
+    user.role = role
+    db.commit()
+    db.refresh(user)
+    return user
 def set_user_active(db: Session, user_id: int, active: bool):
     user = db.get(User, user_id)
     if not user: raise HTTPException(404, "Utilisateur introuvable")
