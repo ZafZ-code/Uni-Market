@@ -1,7 +1,53 @@
 // Code commun : toast, validation, confirmation, alertes, mode aperçu
 window.UM = {
+  apiBase: 'http://127.0.0.1:8000/api',
   preview: document.body.hasAttribute('data-static'),
   previewActions: [], // chaque page ajoute ici sa simulation (retourne true si gérée)
+
+  get token() {
+    return localStorage.getItem('um_access_token');
+  },
+
+  get user() {
+    try { return JSON.parse(localStorage.getItem('um_user') || 'null'); }
+    catch { return null; }
+  },
+
+  syncAuthNav() {
+    const nav = document.querySelector('.navbar-nav.ms-auto');
+    if (!nav) return;
+    nav.replaceChildren();
+    const addLink = (href, label, className = 'nav-link') => {
+      const item = document.createElement('li');
+      item.className = 'nav-item';
+      const link = document.createElement('a');
+      link.className = className;
+      link.href = href;
+      link.textContent = label;
+      item.appendChild(link);
+      nav.appendChild(item);
+    };
+
+    if (!this.user) {
+      addLink('login.html', 'Connexion');
+      addLink('register.html', 'Créer un compte', 'btn btn-success');
+      return;
+    }
+
+    addLink('publier.html', 'Vendre', 'btn btn-success');
+    addLink('messages.html', 'Messages');
+    const item = document.createElement('li');
+    item.className = 'nav-item dropdown';
+    item.innerHTML = '<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-person-circle" aria-hidden="true"></i> <span></span></a>' +
+      '<ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="mes-annonces.html">Mes annonces</a></li><li><a class="dropdown-item" href="favoris.html">Mes favoris</a></li><li><a class="dropdown-item" href="profil.html">Mon profil</a></li><li><hr class="dropdown-divider"></li><li><button class="dropdown-item" type="button" data-logout>Déconnexion</button></li></ul>';
+    item.querySelector('span').textContent = this.user.full_name;
+    item.querySelector('[data-logout]').addEventListener('click', () => {
+      localStorage.removeItem('um_access_token');
+      localStorage.removeItem('um_user');
+      location.href = 'index.html';
+    });
+    nav.appendChild(item);
+  },
 
   toast(text) {
     const box = document.createElement('div');
@@ -17,6 +63,8 @@ window.UM = {
     box.addEventListener('hidden.bs.toast', () => box.remove());
   }
 };
+
+UM.syncAuthNav();
 
 // Validation des formulaires
 document.querySelectorAll('form.needs-validation').forEach(form => {
