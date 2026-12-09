@@ -1,4 +1,5 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from typing import Annotated
+from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
 class UserOutput(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -6,5 +7,5 @@ class UserOutput(BaseModel):
     email: EmailStr
     role: str
 class UserUpdate(BaseModel):
-    full_name: str | None = Field(default=None, min_length=3, max_length=120)
+    full_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)] | None = None
     email: EmailStr | None = None

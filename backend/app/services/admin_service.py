@@ -23,14 +23,12 @@ def set_user_role(db: Session, user_id: int, role: str, acting_admin_id: int):
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(404, "Utilisateur introuvable")
-    if user.role == "admin" and role == "student":
-        admin_count = db.scalar(select(func.count()).select_from(User).where(User.role == "admin")) or 0
-        if admin_count <= 1:
-            raise HTTPException(400, "Impossible de supprimer le dernier administrateur")
     if user.id == acting_admin_id and role != "admin":
-        admin_count = db.scalar(select(func.count()).select_from(User).where(User.role == "admin")) or 0
-        if admin_count <= 1:
-            raise HTTPException(400, "Impossible de supprimer le dernier administrateur")
+        raise HTTPException(400, "Vous ne pouvez pas rétrograder votre propre compte")
+    if user.role == "admin" and role == "student" and user.is_active:
+        active_admins = db.scalar(select(func.count()).select_from(User).where(User.role == "admin", User.is_active.is_(True))) or 0
+        if active_admins <= 1:
+            raise HTTPException(400, "Impossible de rétrograder le dernier administrateur actif")
     user.role = role
     db.commit()
     db.refresh(user)
@@ -38,7 +36,14 @@ def set_user_role(db: Session, user_id: int, role: str, acting_admin_id: int):
 def set_user_active(db: Session, user_id: int, active: bool):
     user = db.get(User, user_id)
     if not user: raise HTTPException(404, "Utilisateur introuvable")
-    user.is_active = active; db.commit(); return user
+    if user.role == "admin" and not active:
+        active_admins = db.scalar(select(func.count()).select_from(User).where(User.role == "admin", User.is_active.is_(True))) or 0
+        if active_admins <= 1:
+            raise HTTPException(400, "Impossible de suspendre le dernier administrateur actif")
+    user.is_active = active
+    db.commit()
+    db.refresh(user)
+    return user
 def reports(db: Session): return db.scalars(select(Report).order_by(Report.created_at.desc())).all()
 def create_report(db: Session, product_id: int, reporter_id: int, reason: str):
     if not db.get(Product, product_id): raise HTTPException(404, "Annonce introuvable")

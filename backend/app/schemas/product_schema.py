@@ -1,8 +1,9 @@
 from decimal import Decimal
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 class ProductInput(BaseModel):
-    title: str = Field(min_length=3, max_length=180)
-    description: str = Field(min_length=20, max_length=10000)
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=180)]
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=10000)]
     price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     category_id: int = Field(gt=0)
 class ProductStatusInput(BaseModel):
