@@ -21,6 +21,19 @@ function makeCard(product) {
   column.className = 'col';
   const card = document.createElement('article');
   card.className = 'um-card h-100';
+  card.tabIndex = 0;
+  card.setAttribute('role', 'link');
+  card.setAttribute('aria-label', `Voir l’annonce : ${product.title}`);
+  const openProduct = () => { location.href = `detail.html?id=${encodeURIComponent(product.id)}`; };
+  card.addEventListener('click', event => {
+    if (!event.target.closest('button, a')) openProduct();
+  });
+  card.addEventListener('keydown', event => {
+    if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button, a')) {
+      event.preventDefault();
+      openProduct();
+    }
+  });
   const media = document.createElement('div');
   media.className = 'um-card-media';
   const photo = document.createElement('img');
@@ -153,3 +166,21 @@ async function loadCatalogue() {
 }
 
 loadCatalogue();
+
+async function loadRecommendations() {
+  const recommendationGrid = document.getElementById('recommendations-grid');
+  if (!recommendationGrid) return;
+  try {
+    const response = await fetch(`${UM.apiBase}/recommendations?limit=4`, {
+      headers: UM.token ? { Authorization: `Bearer ${UM.token}` } : {}
+    });
+    const products = await response.json();
+    if (!response.ok) throw new Error(products.error?.message || products.detail || 'Recommandations indisponibles.');
+    recommendationGrid.replaceChildren(...products.map(makeCard));
+    recommendationGrid.closest('section').hidden = products.length === 0;
+  } catch {
+    recommendationGrid.closest('section').hidden = true;
+  }
+}
+
+loadRecommendations();

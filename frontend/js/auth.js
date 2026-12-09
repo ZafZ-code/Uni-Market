@@ -41,6 +41,16 @@ document.querySelectorAll('form.needs-validation').forEach(form => {
 
       localStorage.setItem('um_access_token', result.access_token);
       localStorage.setItem('um_user', JSON.stringify(result.user));
+      const next = new URLSearchParams(location.search).get('next');
+      if (!isRegister && next) {
+        try {
+          const target = new URL(next, location.href);
+          if (target.origin === location.origin) {
+            location.href = `${target.pathname}${target.search}${target.hash}`;
+            return;
+          }
+        } catch { /* Retour au catalogue si le lien de retour est invalide. */ }
+      }
       location.href = 'index.html';
     } catch (error) {
       UM.toast(error.message || 'API inaccessible. Vérifiez que le backend est lancé.');

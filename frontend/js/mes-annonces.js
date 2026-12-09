@@ -44,8 +44,41 @@ async function loadMyProducts() {
       addText(details, 'strong', product.title, 'd-block');
       addText(details, 'span', `${product.category || 'Sans catégorie'} · ${Number(product.price).toFixed(2)} DT`, 'small text-muted');
       item.appendChild(details);
+      const actions = document.createElement('div');
+      actions.className = 'd-flex align-items-center gap-2';
       const status = product.status === 'available' ? 'Disponible' : product.status === 'sold' ? 'Vendu' : 'Masqué';
-      addText(item, 'span', status, `badge ${product.status === 'available' ? 'text-bg-success' : 'text-bg-secondary'}`);
+      addText(actions, 'span', status, `badge ${product.status === 'available' ? 'text-bg-success' : 'text-bg-secondary'}`);
+      const view = document.createElement('a');
+      view.href = `detail.html?id=${encodeURIComponent(product.id)}`;
+      view.className = 'btn btn-sm btn-outline-primary';
+      view.textContent = 'Voir';
+      actions.appendChild(view);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn-sm btn-outline-danger';
+      remove.textContent = 'Supprimer';
+      remove.addEventListener('click', async () => {
+        if (!confirm(`Supprimer définitivement « ${product.title} » ?`)) return;
+        remove.disabled = true;
+        try {
+          const deleted = await fetch(`${UM.apiBase}/products/${product.id}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${UM.token}` }
+          });
+          if (!deleted.ok) {
+            const error = await deleted.json();
+            throw new Error(error.error?.message || error.detail || 'Suppression impossible.');
+          }
+          item.remove();
+          UM.toast('Annonce supprimée.');
+          if (!list.children.length) addText(list, 'li', 'Vous n’avez pas encore publié d’annonce.', 'list-group-item text-muted');
+        } catch (error) {
+          UM.toast(error.message || 'Suppression impossible.');
+          remove.disabled = false;
+        }
+      });
+      actions.appendChild(remove);
+      item.appendChild(actions);
       list.appendChild(item);
     });
   } catch (error) {

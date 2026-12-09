@@ -283,6 +283,7 @@ textarea.form-control { min-height: 44px; }
 .um-filters { background: var(--white); border: var(--line); border-radius: var(--radius); box-shadow: var(--hard-shadow); padding: .85rem; margin: 0; }
 
 .um-card {
+  cursor: pointer;
   --bs-card-border-width: 2px; --bs-card-border-color: var(--ink); --bs-card-border-radius: var(--radius);
   --bs-card-inner-border-radius: 6px; --bs-card-bg: var(--white);
   position: relative; background: var(--white); border: var(--line); border-radius: var(--radius);

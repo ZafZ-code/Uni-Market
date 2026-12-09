@@ -1,162 +1,276 @@
+const adminUsersBody = document.getElementById('admin-users');
+const adminCategoriesList = document.getElementById('admin-categories');
+const adminProductsBody = document.getElementById('admin-products');
+const adminReportsList = document.getElementById('admin-reports');
+const adminCategoryForm = document.querySelector('#t-cats form');
+let currentAdmin = null;
+
 async function adminRequest(path, options = {}) {
-  if (!UM.token) throw new Error('Authentification requise.');
+  if (!UM.token) throw new Error('Connectez-vous avec un compte administrateur.');
   const headers = new Headers(options.headers || {});
   headers.set('Authorization', `Bearer ${UM.token}`);
   if (options.body) headers.set('Content-Type', 'application/json');
   const response = await fetch(`${UM.apiBase}${path}`, { ...options, headers });
   if (response.status === 204) return null;
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error?.message || payload.detail || 'Action impossible.');
+  if (!response.ok) {
+    const details = payload.error?.details;
+    const message = Array.isArray(details)
+      ? details.map(item => `${(item.loc || []).slice(1).join('.')}: ${item.msg}`).join(' · ')
+      : '';
+    throw new Error(message || payload.error?.message || payload.detail || 'Action impossible.');
+  }
   return payload;
 }
 
-async function loadAdmin() {
-  const user = await UM.refreshCurrentUser();
-  if (!user || user.role !== 'admin') {
-    document.querySelector('main').innerHTML = '<div class="container"><div class="alert alert-danger">Accès réservé aux administrateurs.</div></div>';
-    return;
-  }
+function addCell(row, text) {
+  const cell = document.createElement('td');
+  cell.textContent = text ?? '';
+  row.appendChild(cell);
+  return cell;
+}
 
-  const [stats, users, categories, products, reports] = await Promise.all([
-    adminRequest('/admin/stats'),
-    adminRequest('/admin/users'),
-    adminRequest('/categories'),
-    adminRequest('/products?status=&per_page=100'),
-    adminRequest('/admin/reports'),
-  ]);
+function makeButton(label, className, attributes = {}) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = label;
+  Object.entries(attributes).forEach(([key, value]) => button.dataset[key] = String(value));
+  return button;
+}
 
-  document.getElementById('admin-stats').innerHTML = Object.entries({
-    'Utilisateurs': stats.total_users,
-    'Administrateurs': stats.total_admins,
-    'Étudiants': stats.total_students,
-    'Annonces': stats.total_products,
-    'Disponibles': stats.available_products,
-    'Vendues': stats.sold_products,
-    'Masquées': stats.hidden_products,
-    'Signalements': stats.pending_reports,
-  }).map(([label, value]) => `
-    <div class="col-6 col-md-3"><div class="um-panel p-3 h-100"><div class="small text-muted">${label}</div><strong class="h4">${value}</strong></div></div>`).join('');
+function renderStats(stats) {
+  const values = [
+    ['Utilisateurs', stats.total_users], ['Administrateurs', stats.total_admins],
+    ['Étudiants', stats.total_students], ['Annonces', stats.total_products],
+    ['Disponibles', stats.available_products], ['Vendues', stats.sold_products],
+    ['Masquées', stats.hidden_products], ['Signalements en attente', stats.pending_reports]
+  ];
+  const container = document.getElementById('admin-stats');
+  container.replaceChildren();
+  values.forEach(([label, value]) => {
+    const column = document.createElement('div');
+    column.className = 'col-6 col-md-3';
+    const panel = document.createElement('div');
+    panel.className = 'um-panel p-3 h-100';
+    addCellLike(panel, label, 'div', 'small text-muted');
+    addCellLike(panel, value, 'strong', 'h4');
+    column.appendChild(panel);
+    container.appendChild(column);
+  });
+}
 
-  const usersBody = document.getElementById('admin-users');
-  usersBody.replaceChildren();
-  users.forEach(item => {
+function addCellLike(parent, text, tag, className) {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  parent.appendChild(element);
+}
+
+function renderUsers(users) {
+  adminUsersBody.replaceChildren();
+  users.forEach(user => {
     const row = document.createElement('tr');
-    row.innerHTML = `
-      <td>${item.full_name}</td><td>${item.email}</td>
-      <td><span class="badge ${item.role === 'admin' ? 'text-bg-primary' : 'text-bg-light'}">${item.role}</span></td>
-      <td></td>
-      <td class="text-end">
-        <button class="btn btn-sm btn-outline-primary" data-role="${item.role === 'admin' ? 'student' : 'admin'}" data-user-id="${item.id}">
-          ${item.role === 'admin' ? 'Rétrograder' : 'Promouvoir'}
-        </button>
-        <button class="btn btn-sm ${item.is_active ? 'btn-outline-danger' : 'btn-outline-success'} ms-1" data-active="${item.is_active ? 'false' : 'true'}" data-user-id="${item.id}">
-          ${item.is_active ? 'Suspendre' : 'Réactiver'}
-        </button>
-      </td>`;
-    usersBody.appendChild(row);
-  });
+    addCell(row, user.full_name);
+    addCell(row, user.email);
+    const roleCell = addCell(row, '');
+    const roleBadge = document.createElement('span');
+    roleBadge.className = `badge ${user.role === 'admin' ? 'text-bg-primary' : 'text-bg-light'}`;
+    roleBadge.textContent = user.role === 'admin' ? 'Administrateur' : 'Étudiant';
+    roleCell.appendChild(roleBadge);
+    addCell(row, user.created_at ? new Date(user.created_at).toLocaleDateString('fr-FR') : '');
+    const actions = addCell(row, '');
+    actions.className = 'text-end';
 
-  usersBody.addEventListener('click', async event => {
-    const button = event.target.closest('button[data-user-id]');
-    if (!button) return;
-    button.disabled = true;
-    try {
-      if (button.dataset.role) {
-        await adminRequest(`/admin/users/${button.dataset.userId}/role?role=${encodeURIComponent(button.dataset.role)}`, { method: 'PATCH' });
-      } else {
-        await adminRequest(`/admin/users/${button.dataset.userId}/active?active=${button.dataset.active}`, { method: 'PATCH' });
-      }
-      UM.toast('Utilisateur mis à jour.');
-      loadAdmin();
-    } catch (error) {
-      UM.toast(error.message);
-    } finally {
-      button.disabled = false;
-    }
-  });
+    const isSelf = user.id === currentAdmin.id;
+    const roleButton = makeButton(user.role === 'admin' ? 'Rétrograder' : 'Promouvoir', 'btn btn-sm btn-outline-primary', {
+      userId: user.id, userRole: user.role === 'admin' ? 'student' : 'admin'
+    });
+    roleButton.disabled = isSelf;
+    roleButton.title = isSelf ? 'Vous ne pouvez pas modifier votre propre rôle.' : '';
+    actions.appendChild(roleButton);
 
-  const categoriesList = document.getElementById('admin-categories');
-  categoriesList.replaceChildren();
+    const activeButton = makeButton(user.is_active ? 'Suspendre' : 'Réactiver', `btn btn-sm ${user.is_active ? 'btn-outline-danger' : 'btn-outline-success'} ms-1`, {
+      userId: user.id, userActive: String(!user.is_active)
+    });
+    activeButton.disabled = isSelf;
+    activeButton.title = isSelf ? 'Vous ne pouvez pas suspendre votre propre compte.' : '';
+    actions.appendChild(activeButton);
+    adminUsersBody.appendChild(row);
+  });
+  document.getElementById('admin-users-count').textContent = String(users.length);
+}
+
+function renderCategories(categories) {
+  adminCategoriesList.replaceChildren();
   categories.forEach(category => {
     const item = document.createElement('li');
     item.className = 'list-group-item d-flex justify-content-between align-items-center';
-    item.innerHTML = `<span><strong>${category.name}</strong></span><button class="btn btn-sm btn-outline-danger" data-category-id="${category.id}"><i class="bi bi-trash"></i></button>`;
-    categoriesList.appendChild(item);
-  });
-
-  categoriesList.addEventListener('click', async event => {
-    const button = event.target.closest('[data-category-id]');
-    if (!button) return;
-    if (!confirm('Supprimer cette catégorie ?')) return;
-    try {
-      await adminRequest(`/admin/categories/${button.dataset.categoryId}`, { method: 'DELETE' });
-      UM.toast('Catégorie supprimée.');
-      loadAdmin();
-    } catch (error) {
-      UM.toast(error.message);
+    const label = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = category.name;
+    label.appendChild(name);
+    if (category.description) {
+      const description = document.createElement('span');
+      description.className = 'text-muted small ms-2';
+      description.textContent = category.description;
+      label.appendChild(description);
     }
+    item.appendChild(label);
+    item.appendChild(makeButton('Supprimer', 'btn btn-sm btn-outline-danger', { categoryId: category.id }));
+    adminCategoriesList.appendChild(item);
   });
+  document.getElementById('admin-categories-count').textContent = String(categories.length);
+}
 
-  const categoryForm = document.querySelector('#t-cats form');
-  categoryForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const form = new FormData(categoryForm);
-    try {
-      await adminRequest('/admin/categories', {
-        method: 'POST',
-        body: JSON.stringify({ name: form.get('name'), description: form.get('description') || null }),
-      });
-      UM.toast('Catégorie créée.');
-      categoryForm.reset();
-      loadAdmin();
-    } catch (error) {
-      UM.toast(error.message);
-    }
-  });
-
-  const productsBody = document.getElementById('admin-products');
-  productsBody.replaceChildren();
+function renderProducts(products) {
+  adminProductsBody.replaceChildren();
   products.forEach(product => {
     const row = document.createElement('tr');
-    row.innerHTML = `
-      <td>${product.title}</td><td>${product.seller_name || 'Étudiant'}</td><td>${Number(product.price).toFixed(2)} DT</td>
-      <td>${product.status}</td>
-      <td class="text-end"><button class="btn btn-sm btn-outline-warning" data-product-id="${product.id}" data-status="${product.status === 'hidden' ? 'available' : 'hidden'}">${product.status === 'hidden' ? 'Restaurer' : 'Masquer'}</button></td>`;
-    productsBody.appendChild(row);
-  });
-  productsBody.addEventListener('click', async event => {
-    const button = event.target.closest('[data-product-id]');
-    if (!button) return;
-    try {
-      await adminRequest(`/admin/products/${button.dataset.productId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: button.dataset.status }),
-      });
-      UM.toast('Annonce mise à jour.');
-      loadAdmin();
-    } catch (error) {
-      UM.toast(error.message);
-    }
-  });
-
-  const reportsList = document.getElementById('admin-reports');
-  reportsList.replaceChildren();
-  reports.forEach(report => {
-    const item = document.createElement('li');
-    item.className = 'list-group-item d-flex justify-content-between';
-    item.innerHTML = `<span><strong>#${report.id}</strong> ${report.reason}</span><button class="btn btn-sm btn-outline-success" data-report-id="${report.id}">Résoudre</button>`;
-    reportsList.appendChild(item);
-  });
-  reportsList.addEventListener('click', async event => {
-    const button = event.target.closest('[data-report-id]');
-    if (!button) return;
-    await adminRequest(`/admin/reports/${button.dataset.reportId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'resolved' }),
-    });
-    UM.toast('Signalement résolu.');
-    loadAdmin();
+    addCell(row, product.title);
+    addCell(row, product.seller_name || 'Étudiant');
+    addCell(row, `${Number(product.price).toFixed(2)} DT`);
+    addCell(row, product.status);
+    const actions = addCell(row, '');
+    actions.className = 'text-end';
+    const nextStatus = product.status === 'hidden' ? 'available' : 'hidden';
+    actions.appendChild(makeButton(product.status === 'hidden' ? 'Restaurer' : 'Masquer', 'btn btn-sm btn-outline-warning', {
+      productId: product.id, productStatus: nextStatus
+    }));
+    adminProductsBody.appendChild(row);
   });
 }
+
+function renderReports(reports) {
+  adminReportsList.replaceChildren();
+  reports.forEach(report => {
+    const item = document.createElement('li');
+    item.className = 'list-group-item d-flex justify-content-between align-items-start gap-3';
+    const text = document.createElement('span');
+    const title = document.createElement('strong');
+    title.textContent = `Annonce #${report.product_id} · `;
+    text.append(title, document.createTextNode(report.reason));
+    item.appendChild(text);
+    if (report.status === 'pending') {
+      item.appendChild(makeButton('Résoudre', 'btn btn-sm btn-outline-success', { reportId: report.id }));
+    } else {
+      const badge = document.createElement('span');
+      badge.className = 'badge text-bg-secondary';
+      badge.textContent = report.status === 'resolved' ? 'Résolu' : 'Ignoré';
+      item.appendChild(badge);
+    }
+    adminReportsList.appendChild(item);
+  });
+}
+
+async function loadAdmin() {
+  try {
+    currentAdmin = await UM.refreshCurrentUser();
+    if (!currentAdmin || currentAdmin.role !== 'admin') {
+      const message = document.createElement('div');
+      message.className = 'container alert alert-danger';
+      message.textContent = 'Cette page est réservée aux administrateurs. Connectez-vous avec un compte administrateur.';
+      document.querySelector('main').replaceChildren(message);
+      return;
+    }
+
+    const [stats, users, categories, products, reports] = await Promise.all([
+      adminRequest('/admin/stats'), adminRequest('/admin/users'), adminRequest('/categories'),
+      adminRequest('/products?status=&per_page=100'), adminRequest('/admin/reports')
+    ]);
+    renderStats(stats);
+    renderUsers(users);
+    renderCategories(categories);
+    renderProducts(products);
+    renderReports(reports);
+  } catch (error) {
+    UM.toast(error.message || 'Impossible de charger le panneau administrateur.');
+  }
+}
+
+adminUsersBody.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-user-id]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    if (button.dataset.userRole) {
+      await adminRequest(`/admin/users/${button.dataset.userId}/role?role=${encodeURIComponent(button.dataset.userRole)}`, { method: 'PATCH' });
+    } else {
+      await adminRequest(`/admin/users/${button.dataset.userId}/active?active=${button.dataset.userActive}`, { method: 'PATCH' });
+    }
+    UM.toast('Compte mis à jour.');
+    await loadAdmin();
+  } catch (error) {
+    UM.toast(error.message);
+    button.disabled = false;
+  }
+});
+
+adminCategoriesList.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-category-id]');
+  if (!button || !confirm('Supprimer cette catégorie ?')) return;
+  button.disabled = true;
+  try {
+    await adminRequest(`/admin/categories/${button.dataset.categoryId}`, { method: 'DELETE' });
+    UM.toast('Catégorie supprimée.');
+    await loadAdmin();
+  } catch (error) {
+    UM.toast(error.message);
+    button.disabled = false;
+  }
+});
+
+adminCategoryForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!adminCategoryForm.checkValidity()) return;
+  const submit = adminCategoryForm.querySelector('[type="submit"]');
+  submit.disabled = true;
+  const values = new FormData(adminCategoryForm);
+  try {
+    await adminRequest('/admin/categories', {
+      method: 'POST',
+      body: JSON.stringify({ name: values.get('name'), description: values.get('description') || null })
+    });
+    UM.toast('Catégorie créée.');
+    adminCategoryForm.reset();
+    await loadAdmin();
+  } catch (error) {
+    UM.toast(error.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+adminProductsBody.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-product-id]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await adminRequest(`/admin/products/${button.dataset.productId}/status`, {
+      method: 'PATCH', body: JSON.stringify({ status: button.dataset.productStatus })
+    });
+    UM.toast('Annonce mise à jour.');
+    await loadAdmin();
+  } catch (error) {
+    UM.toast(error.message);
+    button.disabled = false;
+  }
+});
+
+adminReportsList.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-report-id]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await adminRequest(`/admin/reports/${button.dataset.reportId}`, {
+      method: 'PATCH', body: JSON.stringify({ status: 'resolved' })
+    });
+    UM.toast('Signalement résolu.');
+    await loadAdmin();
+  } catch (error) {
+    UM.toast(error.message);
+    button.disabled = false;
+  }
+});
 
 loadAdmin();
