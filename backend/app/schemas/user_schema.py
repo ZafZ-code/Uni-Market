@@ -1,11 +1,10 @@
-"""User serialization."""
-
-
-def user_to_dict(user) -> dict:
-    return {
-        "id": user.id,
-        "full_name": user.full_name,
-        "email": user.email,
-        "role": user.role,
-        "created_at": user.created_at.isoformat() if user.created_at else None,
-    }
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+class UserOutput(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    full_name: str
+    email: EmailStr
+    role: str
+class UserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=3, max_length=120)
+    email: EmailStr | None = None

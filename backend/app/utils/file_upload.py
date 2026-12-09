@@ -1,23 +1,15 @@
-"""Secure image upload helpers."""
-
-import os
+"""Validated local image upload handling."""
 import uuid
+from pathlib import Path
+from fastapi import HTTPException, UploadFile
+from app.config.settings import settings
 
-from flask import current_app
-from werkzeug.datastructures import FileStorage
-from werkzeug.utils import secure_filename
-
-
-def allowed_image(filename: str) -> bool:
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in current_app.config["ALLOWED_IMAGE_EXTENSIONS"]
-
-
-def save_image(file: FileStorage) -> str:
-    if not file or not allowed_image(file.filename):
-        raise ValueError("Unsupported or missing image")
-    filename = secure_filename(file.filename)
-    extension = filename.rsplit(".", 1)[1].lower()
-    generated = f"{uuid.uuid4().hex}.{extension}"
-    destination = os.path.join(current_app.config["UPLOAD_FOLDER"], generated)
-    file.save(destination)
-    return f"static/uploads/{generated}"
+async def save_image(upload: UploadFile) -> str:
+    suffix = Path(upload.filename or "").suffix.lower().lstrip(".")
+    if suffix not in settings.allowed_image_extensions: raise HTTPException(422, "Format image non pris en charge")
+    content = await upload.read(settings.max_upload_bytes + 1)
+    if not content or len(content) > settings.max_upload_bytes: raise HTTPException(413, "Image vide ou trop volumineuse")
+    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}.{suffix}"
+    (settings.upload_dir / filename).write_bytes(content)
+    return f"/static/uploads/{filename}"

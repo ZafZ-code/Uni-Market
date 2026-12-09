@@ -1,3 +1,11 @@
-"""Backward-compatible database module."""
+"""FastAPI database session dependency."""
+from collections.abc import Generator
+from sqlalchemy.orm import Session
+from app.extensions import SessionLocal
 
-# The application factory and Flask-SQLAlchemy now own database setup.
+def get_db() -> Generator[Session, None, None]:
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

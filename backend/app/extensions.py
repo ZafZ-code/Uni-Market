@@ -1,8 +1,10 @@
-"""Central initialization for Flask extensions."""
+"""Shared SQLAlchemy engine, session factory and declarative base."""
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from app.config.settings import settings
 
-from flask_migrate import Migrate
-from flask_sqlalchemy import SQLAlchemy
+class Base(DeclarativeBase):
+    pass
 
-
-db = SQLAlchemy()
-migrate = Migrate()
+engine = create_engine(settings.database_url, pool_pre_ping=True, pool_recycle=1800)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

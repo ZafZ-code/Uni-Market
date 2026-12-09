@@ -1,1 +1,7 @@
-Single-database configuration for Flask.
+Alembic migrations for the Uni-Market SQLAlchemy models.
+
+Create a revision from the backend directory with:
+alembic -c migrations/alembic.ini revision --autogenerate -m "Describe schema change"
+
+Apply pending revisions with:
+alembic -c migrations/alembic.ini upgrade head

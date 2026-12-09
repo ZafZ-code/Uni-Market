@@ -1,26 +1,27 @@
-"""Product entity."""
+from datetime import datetime
+from decimal import Decimal
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.extensions import Base
 
-from datetime import datetime, timezone
-
-from app.extensions import db
-
-
-class Product(db.Model):
+class Product(Base):
     __tablename__ = "products"
-
-    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True)
-    user_id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    category_id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), db.ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False, index=True)
-    title = db.Column(db.String(180), nullable=False)
-    description = db.Column(db.Text, nullable=False)
-    price = db.Column(db.Numeric(10, 2), nullable=False)
-    image_path = db.Column(db.String(500))
-    status = db.Column(db.Enum("available", "sold", "hidden", name="product_status"), nullable=False, default="available", index=True)
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
-
-    seller = db.relationship("User", back_populates="products")
-    category = db.relationship("Category", back_populates="products")
-    images = db.relationship("ProductImage", back_populates="product", cascade="all, delete-orphan")
-    favorites = db.relationship("Favorite", back_populates="product", cascade="all, delete-orphan")
-    conversations = db.relationship("Conversation", back_populates="product", cascade="all, delete-orphan")
-    reports = db.relationship("Report", back_populates="product", cascade="all, delete-orphan")
+    __table_args__ = (
+        CheckConstraint("price >= 0", name="ck_products_price_nonnegative"),
+        CheckConstraint("status IN ('available', 'sold', 'hidden')", name="ck_products_status"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False, index=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    image_path: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="available", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now(), index=True)
+    seller: Mapped["User"] = relationship(back_populates="products")
+    category: Mapped["Category"] = relationship(back_populates="products")
+    images: Mapped[list["ProductImage"]] = relationship(back_populates="product", cascade="all, delete-orphan")
+    favorites: Mapped[list["Favorite"]] = relationship(back_populates="product", cascade="all, delete-orphan")
+    conversations: Mapped[list["Conversation"]] = relationship(back_populates="product", cascade="all, delete-orphan")
+    reports: Mapped[list["Report"]] = relationship(back_populates="product", cascade="all, delete-orphan")

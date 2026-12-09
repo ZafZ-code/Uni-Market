@@ -1,19 +1,16 @@
-"""User report for a product."""
+from datetime import datetime
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.extensions import Base
 
-from datetime import datetime, timezone
-
-from app.extensions import db
-
-
-class Report(db.Model):
+class Report(Base):
     __tablename__ = "reports"
-
-    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True)
-    product_id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), db.ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
-    reporter_id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    reason = db.Column(db.Text, nullable=False)
-    status = db.Column(db.Enum("pending", "resolved", "ignored", name="report_status"), nullable=False, default="pending")
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-
-    product = db.relationship("Product", back_populates="reports")
-    reporter = db.relationship("User", back_populates="reports", foreign_keys=[reporter_id])
+    __table_args__ = (CheckConstraint("status IN ('pending', 'resolved', 'ignored')", name="ck_reports_status"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    product: Mapped["Product"] = relationship(back_populates="reports")
+    reporter: Mapped["User"] = relationship(back_populates="reports", foreign_keys=[reporter_id])

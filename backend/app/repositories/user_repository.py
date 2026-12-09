@@ -1,20 +1,6 @@
-"""Database operations for users."""
-
-from app.extensions import db
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from app.models.user import User
-
-
-class UserRepository:
-    @staticmethod
-    def get_by_id(user_id: int) -> User | None:
-        return db.session.get(User, user_id)
-
-    @staticmethod
-    def get_by_email(email: str) -> User | None:
-        return db.session.scalar(db.select(User).where(db.func.lower(User.email) == email.lower()))
-
-    @staticmethod
-    def add(user: User) -> User:
-        db.session.add(user)
-        db.session.commit()
-        return user
+def get_user(db: Session, user_id: int): return db.get(User, user_id)
+def get_by_email(db: Session, email: str): return db.scalar(select(User).where(User.email == email.lower()))
+def list_users(db: Session): return db.scalars(select(User).order_by(User.created_at.desc())).all()

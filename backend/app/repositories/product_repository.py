@@ -1,40 +1,19 @@
-"""Database operations for products."""
-
-from app.extensions import db
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, joinedload
 from app.models.product import Product
-
-
-class ProductRepository:
-    @staticmethod
-    def get_by_id(product_id: int) -> Product | None:
-        return db.session.get(Product, product_id)
-
-    @staticmethod
-    def search(keyword="", category_id=None, min_price=None, max_price=None, status="available",
-               sort="created_desc", page=1, per_page=12):
-        query = db.select(Product)
-        if keyword:
-            pattern = f"%{keyword}%"
-            query = query.where(db.or_(Product.title.ilike(pattern), Product.description.ilike(pattern)))
-        if category_id:
-            query = query.where(Product.category_id == category_id)
-        if min_price is not None:
-            query = query.where(Product.price >= min_price)
-        if max_price is not None:
-            query = query.where(Product.price <= max_price)
-        if status:
-            query = query.where(Product.status == status)
-
-        if sort == "price_asc":
-            query = query.order_by(Product.price.asc())
-        elif sort == "price_desc":
-            query = query.order_by(Product.price.desc())
-        else:
-            query = query.order_by(Product.created_at.desc())
-        return db.paginate(query, page=page, per_page=per_page, error_out=False)
-
-    @staticmethod
-    def add(product: Product) -> Product:
-        db.session.add(product)
-        db.session.commit()
-        return product
+def get_product(db: Session, product_id: int):
+    stmt = select(Product).options(joinedload(Product.category), joinedload(Product.seller), joinedload(Product.images)).where(Product.id == product_id)
+    return db.execute(stmt).unique().scalar_one_or_none()
+def search_products(db: Session, keyword="", category_id=None, min_price=None, max_price=None, status="available", sort="created_desc", page=1, per_page=24, user_id=None):
+    stmt = select(Product).options(joinedload(Product.category), joinedload(Product.seller), joinedload(Product.images))
+    if keyword: stmt = stmt.where(or_(Product.title.ilike(f"%{keyword}%"), Product.description.ilike(f"%{keyword}%")))
+    if category_id is not None: stmt = stmt.where(Product.category_id == category_id)
+    if min_price is not None: stmt = stmt.where(Product.price >= min_price)
+    if max_price is not None: stmt = stmt.where(Product.price <= max_price)
+    if status: stmt = stmt.where(Product.status == status)
+    if user_id is not None: stmt = stmt.where(Product.user_id == user_id)
+    ordering = {"created_desc": Product.created_at.desc(), "date_desc": Product.created_at.desc(), "price_asc": Product.price.asc(), "price_desc": Product.price.desc()}
+    stmt = stmt.order_by(ordering[sort]).offset((page - 1) * per_page).limit(per_page)
+    return db.scalars(stmt).unique().all()
+def add_product(db: Session, product: Product):
+    db.add(product); db.commit(); db.refresh(product); return product

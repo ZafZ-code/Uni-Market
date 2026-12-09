@@ -1,14 +1,5 @@
-"""Database operations for categories."""
-
-from app.extensions import db
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from app.models.category import Category
-
-
-class CategoryRepository:
-    @staticmethod
-    def list_all():
-        return db.session.scalars(db.select(Category).order_by(Category.name)).all()
-
-    @staticmethod
-    def get_by_id(category_id: int):
-        return db.session.get(Category, category_id)
+def list_categories(db: Session): return db.scalars(select(Category).order_by(Category.name)).all()
+def get_category(db: Session, category_id: int): return db.get(Category, category_id)

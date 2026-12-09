@@ -1,24 +1,17 @@
-"""Conversation between a buyer and a seller for a product."""
+from datetime import datetime
+from sqlalchemy import DateTime, ForeignKey, Integer, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.extensions import Base
 
-from datetime import datetime, timezone
-
-from app.extensions import db
-
-
-class Conversation(db.Model):
+class Conversation(Base):
     __tablename__ = "conversations"
-    __table_args__ = (
-        db.UniqueConstraint("product_id", "buyer_id", name="uq_conversations_product_buyer"),
-        db.Index("idx_conversations_seller_created", "seller_id", "created_at"),
-    )
-
-    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True)
-    product_id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), db.ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
-    buyer_id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    seller_id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-
-    product = db.relationship("Product", back_populates="conversations")
-    buyer = db.relationship("User", foreign_keys=[buyer_id])
-    seller = db.relationship("User", foreign_keys=[seller_id])
-    messages = db.relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
+    __table_args__ = (UniqueConstraint("product_id", "buyer_id", name="uq_conversations_product_buyer"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    buyer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    seller_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    product: Mapped["Product"] = relationship(back_populates="conversations")
+    buyer: Mapped["User"] = relationship(back_populates="buyer_conversations", foreign_keys=[buyer_id])
+    seller: Mapped["User"] = relationship(back_populates="seller_conversations", foreign_keys=[seller_id])
+    messages: Mapped[list["Message"]] = relationship(back_populates="conversation", cascade="all, delete-orphan")

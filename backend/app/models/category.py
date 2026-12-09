@@ -1,13 +1,10 @@
-"""Category entity."""
+from sqlalchemy import Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.extensions import Base
 
-from app.extensions import db
-
-
-class Category(db.Model):
+class Category(Base):
     __tablename__ = "categories"
-
-    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True)
-    name = db.Column(db.String(100), nullable=False, unique=True)
-    description = db.Column(db.String(500))
-
-    products = db.relationship("Product", back_populates="category")
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500))
+    products: Mapped[list["Product"]] = relationship(back_populates="category")
