@@ -10,7 +10,10 @@ def search_products(db: Session, keyword="", category_id=None, min_price=None, m
     if category_id is not None: stmt = stmt.where(Product.category_id == category_id)
     if min_price is not None: stmt = stmt.where(Product.price >= min_price)
     if max_price is not None: stmt = stmt.where(Product.price <= max_price)
-    if status: stmt = stmt.where(Product.status == status)
+    if status:
+        stmt = stmt.where(Product.status == status)
+    elif user_id is None:
+        stmt = stmt.where(Product.status != "hidden")
     if user_id is not None: stmt = stmt.where(Product.user_id == user_id)
     ordering = {"created_desc": Product.created_at.desc(), "date_desc": Product.created_at.desc(), "price_asc": Product.price.asc(), "price_desc": Product.price.desc()}
     stmt = stmt.order_by(ordering[sort]).offset((page - 1) * per_page).limit(per_page)
