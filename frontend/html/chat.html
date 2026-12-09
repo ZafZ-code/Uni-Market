@@ -11,7 +11,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="../css/style.css" rel="stylesheet">
 </head>
-<body data-static class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100">
   <a class="visually-hidden-focusable um-skip" href="#main">Aller au contenu</a>
 
   <nav class="navbar navbar-expand-lg um-navbar sticky-top" aria-label="Navigation principale">
@@ -75,31 +75,14 @@
         <header class="d-flex align-items-center gap-3 p-3 border-bottom">
           <a href="messages.html" class="btn btn-sm btn-outline-secondary" aria-label="Retour aux conversations"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
           <div class="min-w-0">
-            <h1 class="h6 mb-0 text-truncate">Abderahmen Abdelmoula</h1>
-            <a class="small text-truncate d-block" href="detail.html">Algorithmique – Cormen · 45.00 DT</a>
+            <h1 class="h6 mb-0 text-truncate" data-chat-user>Conversation</h1>
+            <a class="small text-truncate d-block" data-chat-product href="index.html">Annonce</a>
           </div>
         </header>
 
-        <div id="chat-box" class="um-chat p-3" role="log" aria-live="polite" aria-label="Messages">
-          
-          <div class="um-bubble me">
-            <p class="mb-1">Bonjour, le livre est toujours disponible ?</p>
-            <span class="um-time">13/11 20:27</span>
-          </div>
-          
-          <div class="um-bubble them">
-            <p class="mb-1">Oui ! On se voit demain à la bibliothèque.</p>
-            <span class="um-time">13/11 20:27</span>
-          </div>
-          
-          <div class="um-bubble me">
-            <p class="mb-1">Parfait, 11h à la bibliothèque ?</p>
-            <span class="um-time">13/11 20:27</span>
-          </div>
-          
-        </div>
+        <div id="chat-box" class="um-chat p-3" role="log" aria-live="polite" aria-label="Messages"></div>
 
-        <form method="post" class="d-flex gap-2 p-3 border-top needs-validation" novalidate>
+        <form method="post" class="d-flex gap-2 p-3 border-top needs-validation" data-chat-form novalidate>
           <label for="content" class="visually-hidden">Votre message</label>
           <textarea id="content" name="content" rows="1" class="form-control" maxlength="1000" placeholder="Écrire un message…" required></textarea>
           <button class="btn btn-primary" type="submit" aria-label="Envoyer"><i class="bi bi-send" aria-hidden="true"></i></button>
@@ -122,8 +105,8 @@
   <div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="../js/core.js"></script>
-  <script src="../js/chat.js"></script>
+  <script src="../js/core.js?v=role3"></script>
+  <script src="../js/chat.js?v=api1"></script>
   
 </body>
 </html>
