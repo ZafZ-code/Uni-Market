@@ -17,6 +17,9 @@ def upgrade():
     inspector = sa.inspect(op.get_bind())
     if not inspector.has_table("products"):
         return
+    # Older local databases can contain products with an empty status.
+    # Normalize them before enforcing the current status constraint.
+    op.execute("UPDATE products SET status = 'available' WHERE status IS NULL OR TRIM(status) = ''")
     has_status_check = any(
         item.get("name") == "ck_products_status"
         for item in inspector.get_check_constraints("products")
