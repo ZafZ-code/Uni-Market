@@ -46,22 +46,7 @@ async function loadProduct() {
     categoryLink.textContent = product.category || 'Catégorie';
     categoryLink.href = `index.html?category_id=${encodeURIComponent(product.category_id)}`;
 
-    gallery.replaceChildren();
-    const images = product.images?.length ? product.images : [product.image_path].filter(Boolean);
-    if (!images.length) {
-      const placeholder = document.createElement('div');
-      placeholder.className = 'um-panel p-5 text-center text-muted';
-      placeholder.textContent = 'Aucune image disponible pour cette annonce.';
-      gallery.appendChild(placeholder);
-    }
-    images.forEach(path => {
-      const image = document.createElement('img');
-      image.src = imageUrl(path);
-      image.alt = product.title;
-      image.className = 'img-fluid rounded mb-3';
-      image.addEventListener('error', () => image.remove(), { once: true });
-      gallery.appendChild(image);
-    });
+    renderGallery(product);
 
     contactButton.dataset.productId = String(product.id);
     if (product.status !== 'available' || UM.user?.id === product.user_id) {
@@ -72,6 +57,116 @@ async function loadProduct() {
   } catch (error) {
     showError(error.message || 'Impossible de charger cette annonce.');
   }
+}
+
+function renderGallery(product) {
+  gallery.replaceChildren();
+  const paths = (product.images?.length ? product.images : [product.image_path])
+    .filter(Boolean);
+  if (!paths.length) {
+    const empty = document.createElement('div');
+    empty.className = 'um-gallery-empty text-muted';
+    empty.textContent = 'Aucune image disponible pour cette annonce.';
+    gallery.appendChild(empty);
+    return;
+  }
+
+  let activeIndex = 0;
+  const stage = document.createElement('div');
+  stage.className = 'um-gallery-stage';
+  stage.tabIndex = 0;
+  stage.setAttribute('role', 'group');
+  stage.setAttribute('aria-label', 'Galerie de photos. Utilisez les flèches gauche et droite pour changer de photo.');
+  const mainImage = document.createElement('img');
+  mainImage.className = 'um-gallery-main';
+  mainImage.alt = product.title;
+  mainImage.draggable = false;
+
+  const counter = document.createElement('span');
+  counter.className = 'um-gallery-count';
+  counter.setAttribute('aria-live', 'polite');
+
+  const thumbnails = document.createElement('div');
+  thumbnails.className = 'um-gallery-thumbnails';
+  thumbnails.setAttribute('role', 'group');
+  thumbnails.setAttribute('aria-label', 'Choisir une photo');
+  const thumbnailButtons = [];
+
+  const selectImage = index => {
+    if (!paths.length) return;
+    activeIndex = (index + paths.length) % paths.length;
+    const selectedPath = paths[activeIndex];
+    mainImage.onerror = () => removeBrokenImage(selectedPath);
+    mainImage.src = imageUrl(selectedPath);
+    mainImage.alt = `${product.title}, photo ${activeIndex + 1} sur ${paths.length}`;
+    counter.textContent = `${activeIndex + 1} / ${paths.length}`;
+    thumbnailButtons.forEach((button, buttonIndex) => {
+      button.setAttribute('aria-current', String(buttonIndex === activeIndex));
+    });
+  };
+
+  const removeBrokenImage = path => {
+    const failedIndex = paths.indexOf(path);
+    if (failedIndex === -1) return;
+    paths.splice(failedIndex, 1);
+    if (!paths.length) {
+      renderGallery({ ...product, images: [], image_path: null });
+      return;
+    }
+    activeIndex = Math.min(activeIndex, paths.length - 1);
+    renderGallery({ ...product, images: paths });
+  };
+
+  stage.addEventListener('keydown', event => {
+    if (paths.length < 2) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      selectImage(activeIndex - 1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      selectImage(activeIndex + 1);
+    }
+  });
+  stage.appendChild(mainImage);
+  stage.appendChild(counter);
+
+  if (paths.length > 1) {
+    const previous = document.createElement('button');
+    previous.type = 'button';
+    previous.className = 'um-gallery-nav um-gallery-prev';
+    previous.setAttribute('aria-label', 'Photo précédente');
+    previous.innerHTML = '<i class="bi bi-chevron-left" aria-hidden="true"></i>';
+    previous.addEventListener('click', () => selectImage(activeIndex - 1));
+
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'um-gallery-nav um-gallery-next';
+    next.setAttribute('aria-label', 'Photo suivante');
+    next.innerHTML = '<i class="bi bi-chevron-right" aria-hidden="true"></i>';
+    next.addEventListener('click', () => selectImage(activeIndex + 1));
+    stage.append(previous, next);
+
+    paths.forEach((path, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'um-gallery-thumb';
+      button.setAttribute('aria-label', `Afficher la photo ${index + 1}`);
+      button.setAttribute('aria-current', 'false');
+      const thumbnail = document.createElement('img');
+      thumbnail.src = imageUrl(path);
+      thumbnail.alt = '';
+      thumbnail.loading = 'lazy';
+      thumbnail.addEventListener('error', () => removeBrokenImage(path), { once: true });
+      button.appendChild(thumbnail);
+      button.addEventListener('click', () => selectImage(index));
+      thumbnailButtons.push(button);
+      thumbnails.appendChild(button);
+    });
+  }
+
+  gallery.append(stage);
+  if (paths.length > 1) gallery.append(thumbnails);
+  selectImage(activeIndex);
 }
 
 async function loadSimilarProducts(id) {

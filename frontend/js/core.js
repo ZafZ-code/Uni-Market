@@ -93,11 +93,40 @@ window.UM = {
     document.getElementById('toasts').appendChild(box);
     new bootstrap.Toast(box, { delay: 4000 }).show();
     box.addEventListener('hidden.bs.toast', () => box.remove());
+  },
+
+  showFieldError(form, name, message) {
+    const field = form.elements.namedItem(name);
+    if (!field || !('setCustomValidity' in field)) return false;
+    const feedback = field.closest('.mb-3')?.querySelector('.invalid-feedback');
+    if (feedback) {
+      if (!field.dataset.defaultFeedback) field.dataset.defaultFeedback = feedback.textContent;
+      feedback.textContent = message;
+    }
+    field.dataset.serverError = 'true';
+    field.setCustomValidity(message);
+    field.setAttribute('aria-invalid', 'true');
+    form.classList.add('was-validated');
+    return true;
+  },
+
+  clearFieldError(field) {
+    if (!field?.dataset.serverError) return;
+    field.setCustomValidity('');
+    field.removeAttribute('aria-invalid');
+    delete field.dataset.serverError;
+    const feedback = field.closest('.mb-3')?.querySelector('.invalid-feedback');
+    if (feedback && field.dataset.defaultFeedback) feedback.textContent = field.dataset.defaultFeedback;
   }
 };
 
 UM.syncAuthNav();
 UM.refreshCurrentUser();
+
+document.querySelectorAll('.needs-validation input, .needs-validation textarea, .needs-validation select').forEach(field => {
+  field.addEventListener('input', () => UM.clearFieldError(field));
+  field.addEventListener('change', () => UM.clearFieldError(field));
+});
 
 // Validation des formulaires
 document.querySelectorAll('form.needs-validation').forEach(form => {
