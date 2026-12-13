@@ -2,6 +2,7 @@ const grid = document.getElementById('product-grid');
 const filters = document.querySelector('.um-filters');
 const query = new URLSearchParams(location.search);
 const favoriteIds = new Set();
+const productsPerPage = 8;
 
 document.querySelectorAll('form[data-autosubmit] select').forEach(select => {
   select.addEventListener('change', () => select.form.requestSubmit());
@@ -110,6 +111,7 @@ function makeCard(product) {
 
 async function loadCatalogue() {
   const q = query.get('q') || '';
+  const page = Math.max(1, Number.parseInt(query.get('page') || '1', 10) || 1);
   setValue('q', q);
   ['category_id', 'min_price', 'max_price', 'status', 'sort'].forEach(name => {
     const value = query.get(name);
@@ -144,10 +146,13 @@ async function loadCatalogue() {
   }
 
   try {
+    params.set('page', String(page));
+    params.set('per_page', String(productsPerPage));
     const response = await fetch(`${UM.apiBase}/products?${params}`);
     const products = await response.json();
     if (!response.ok) throw new Error(products.error?.message || products.detail || 'Chargement des annonces impossible.');
     grid.replaceChildren();
+    renderPagination(page, products.length === productsPerPage);
     if (!products.length) {
       const empty = document.createElement('p');
       empty.className = 'col-12 text-center text-muted py-4';
@@ -158,11 +163,45 @@ async function loadCatalogue() {
     products.forEach(product => grid.appendChild(makeCard(product)));
   } catch (error) {
     grid.replaceChildren();
+    document.getElementById('product-pagination').replaceChildren();
     const message = document.createElement('p');
     message.className = 'col-12 alert alert-warning';
     message.textContent = error.message || 'Impossible de joindre le backend.';
     grid.appendChild(message);
   }
+}
+
+function renderPagination(page, hasNextPage) {
+  const nav = document.getElementById('product-pagination');
+  nav.replaceChildren();
+  if (page === 1 && !hasNextPage) return;
+
+  const list = document.createElement('ul');
+  list.className = 'pagination justify-content-center mb-0';
+  const addPage = (label, targetPage, { active = false, disabled = false, ariaLabel = '' } = {}) => {
+    const item = document.createElement('li');
+    item.className = `page-item${active ? ' active' : ''}${disabled ? ' disabled' : ''}`;
+    const link = document.createElement('a');
+    link.className = 'page-link';
+    link.textContent = label;
+    if (ariaLabel) link.setAttribute('aria-label', ariaLabel);
+    if (disabled) link.setAttribute('aria-disabled', 'true');
+    else {
+      const nextQuery = new URLSearchParams(location.search);
+      nextQuery.set('page', String(targetPage));
+      link.href = `${location.pathname}?${nextQuery}`;
+      if (active) link.setAttribute('aria-current', 'page');
+    }
+    item.appendChild(link);
+    list.appendChild(item);
+  };
+
+  addPage('Précédent', page - 1, { disabled: page === 1, ariaLabel: 'Page précédente' });
+  if (page > 1) addPage(String(page - 1), page - 1);
+  addPage(String(page), page, { active: true });
+  if (hasNextPage) addPage(String(page + 1), page + 1);
+  addPage('Suivant', page + 1, { disabled: !hasNextPage, ariaLabel: 'Page suivante' });
+  nav.appendChild(list);
 }
 
 loadCatalogue();
