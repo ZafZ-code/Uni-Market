@@ -98,7 +98,7 @@ async function loadMyProducts() {
       edit.textContent = 'Modifier';
       edit.addEventListener('click', () => openProductEditor(product));
       actions.appendChild(edit);
-      if (product.status === 'available' || product.status === 'sold') {
+      if (product.status === 'available' || product.status === 'reserved' || product.status === 'sold') {
         const statusButton = document.createElement('button');
         statusButton.type = 'button';
         statusButton.className = 'btn btn-sm btn-outline-success';

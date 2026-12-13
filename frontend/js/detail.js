@@ -82,9 +82,9 @@ function renderProductStatus(status) {
     productStatusSelect.value = status;
   }
   if (contactButton && loadedProduct) {
-    contactButton.disabled = status !== 'available' || isSeller;
+    contactButton.disabled = status === 'sold' || status === 'hidden' || isSeller;
     contactLabel.textContent = isSeller ? 'Votre annonce'
-      : status === 'reserved' ? 'Annonce réservée'
+      : status === 'reserved' ? 'Discuter de la réservation'
         : status === 'sold' ? 'Annonce vendue'
           : status === 'hidden' ? 'Annonce masquée' : 'Contacter le vendeur';
   }
