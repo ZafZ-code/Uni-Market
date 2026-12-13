@@ -8,6 +8,18 @@ const dateNode = document.querySelectorAll('.um-panel dd')[1];
 const descriptionNode = document.querySelector('.um-desc');
 const gallery = document.querySelector('.um-gallery');
 const contactButton = document.querySelector('[data-contact-seller]');
+const contactLabel = document.querySelector('[data-contact-label]');
+const productStatusBadge = document.querySelector('[data-product-status]');
+const productStatusControl = document.querySelector('[data-product-status-control]');
+const productStatusSelect = document.getElementById('detail-product-status');
+const productStatusButton = document.querySelector('[data-save-product-status]');
+const productStatusFeedback = document.querySelector('[data-product-status-feedback]');
+let loadedProduct = null;
+let isSeller = false;
+
+const productStatusLabels = {
+  available: 'Disponible', reserved: 'Réservée', sold: 'Vendue', hidden: 'Masquée'
+};
 
 function imageUrl(path) {
   if (!path) return '';
@@ -32,6 +44,9 @@ async function loadProduct() {
     const response = await fetch(`${UM.apiBase}/products/${encodeURIComponent(productId)}`);
     const product = await response.json();
     if (!response.ok) throw new Error(product.error?.message || product.detail || 'Annonce introuvable.');
+    loadedProduct = product;
+    const currentUser = UM.token ? await UM.refreshCurrentUser() : null;
+    isSeller = currentUser?.id === product.user_id;
 
     document.title = `${product.title} – Uni-Market`;
     titleNode.textContent = product.title;
@@ -41,6 +56,11 @@ async function loadProduct() {
       ? new Date(product.created_at).toLocaleDateString('fr-FR')
       : '—';
     descriptionNode.textContent = product.description;
+    renderProductStatus(product.status);
+    if (isSeller && ['available', 'reserved', 'sold'].includes(product.status)) {
+      productStatusControl.classList.remove('d-none');
+      productStatusSelect.value = product.status;
+    }
 
     const categoryLink = document.querySelector('.breadcrumb-item:nth-child(2) a');
     categoryLink.textContent = product.category || 'Catégorie';
@@ -49,15 +69,51 @@ async function loadProduct() {
     renderGallery(product);
 
     contactButton.dataset.productId = String(product.id);
-    if (product.status !== 'available' || UM.user?.id === product.user_id) {
-      contactButton.disabled = true;
-      contactButton.textContent = product.status === 'sold' ? 'Annonce vendue' : 'Votre annonce';
-    }
     loadSimilarProducts(product.id);
   } catch (error) {
     showError(error.message || 'Impossible de charger cette annonce.');
   }
 }
+
+function renderProductStatus(status) {
+  productStatusBadge.textContent = productStatusLabels[status] || status;
+  productStatusBadge.className = `badge ${status === 'available' ? 'text-bg-success' : status === 'reserved' ? 'text-bg-warning' : 'text-bg-secondary'}`;
+  if (productStatusSelect && ['available', 'reserved', 'sold'].includes(status)) {
+    productStatusSelect.value = status;
+  }
+  if (contactButton && loadedProduct) {
+    contactButton.disabled = status !== 'available' || isSeller;
+    contactLabel.textContent = isSeller ? 'Votre annonce'
+      : status === 'reserved' ? 'Annonce réservée'
+        : status === 'sold' ? 'Annonce vendue'
+          : status === 'hidden' ? 'Annonce masquée' : 'Contacter le vendeur';
+  }
+}
+
+productStatusButton?.addEventListener('click', async () => {
+  if (!loadedProduct || !productStatusSelect) return;
+  const nextStatus = productStatusSelect.value;
+  productStatusButton.disabled = true;
+  productStatusFeedback.textContent = '';
+  try {
+    const response = await fetch(`${UM.apiBase}/products/${loadedProduct.id}/status`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${UM.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error?.message || result.detail || 'Modification du statut impossible.');
+    loadedProduct.status = result.status;
+    renderProductStatus(result.status);
+    productStatusFeedback.classList.remove('text-danger');
+    productStatusFeedback.textContent = 'Statut de l’annonce mis à jour.';
+  } catch (error) {
+    productStatusFeedback.textContent = error.message || 'Modification du statut impossible.';
+    productStatusFeedback.classList.add('text-danger');
+  } finally {
+    productStatusButton.disabled = false;
+  }
+});
 
 function renderGallery(product) {
   gallery.replaceChildren();

@@ -2,7 +2,21 @@ const chatBox = document.getElementById('chat-box');
 const messageForm = document.querySelector('[data-chat-form]');
 const messageField = document.getElementById('content');
 const conversationId = new URLSearchParams(location.search).get('conversation_id');
+const statusControl = document.querySelector('[data-chat-status-control]');
+const statusSelect = document.getElementById('chat-product-status');
+const statusButton = document.querySelector('[data-save-chat-status]');
+const statusFeedback = document.querySelector('[data-chat-status-feedback]');
+const statusBadge = document.querySelector('[data-chat-product-status]');
 let currentUser = null;
+let currentConversation = null;
+
+const statusLabels = { available: 'Disponible', reserved: 'Réservée', sold: 'Vendue' };
+
+function renderChatProductStatus(status) {
+  statusBadge.textContent = statusLabels[status] || status;
+  statusBadge.className = `badge ms-auto ${status === 'available' ? 'text-bg-success' : status === 'reserved' ? 'text-bg-warning' : 'text-bg-secondary'}`;
+  if (statusSelect && statusLabels[status]) statusSelect.value = status;
+}
 
 function renderMessage(message) {
   const bubble = document.createElement('div');
@@ -42,11 +56,17 @@ async function loadChat() {
     if (!messagesResponse.ok) throw new Error(messages.detail || 'Vous n’avez pas accès à cette conversation.');
     const conversation = conversations.find(row => String(row.id) === String(conversationId));
     if (!conversation) throw new Error('Conversation introuvable.');
+    currentConversation = conversation;
 
     document.querySelector('[data-chat-user]').textContent = conversation.other_user_name;
     const productLink = document.querySelector('[data-chat-product]');
     productLink.textContent = conversation.product_title;
     productLink.href = `detail.html?id=${encodeURIComponent(conversation.product_id)}`;
+    renderChatProductStatus(conversation.product_status);
+    if (conversation.seller_id === currentUser.id && statusLabels[conversation.product_status]) {
+      statusControl.classList.remove('d-none');
+      statusSelect.value = conversation.product_status;
+    }
     chatBox.replaceChildren();
     messages.forEach(renderMessage);
     chatBox.scrollTop = chatBox.scrollHeight;
@@ -58,6 +78,30 @@ async function loadChat() {
     chatBox.appendChild(alert);
   }
 }
+
+statusButton?.addEventListener('click', async () => {
+  if (!currentConversation || !statusSelect) return;
+  statusButton.disabled = true;
+  statusFeedback.classList.remove('text-danger');
+  statusFeedback.textContent = '';
+  try {
+    const response = await fetch(`${UM.apiBase}/products/${currentConversation.product_id}/status`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${UM.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: statusSelect.value })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error?.message || result.detail || 'Modification du statut impossible.');
+    currentConversation.product_status = result.status;
+    renderChatProductStatus(result.status);
+    statusFeedback.textContent = 'Statut de l’annonce mis à jour.';
+  } catch (error) {
+    statusFeedback.textContent = error.message || 'Modification du statut impossible.';
+    statusFeedback.classList.add('text-danger');
+  } finally {
+    statusButton.disabled = false;
+  }
+});
 
 messageField.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.shiftKey) {

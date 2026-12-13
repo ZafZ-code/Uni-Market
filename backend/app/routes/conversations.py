@@ -12,6 +12,7 @@ def list_my_conversations(db: Session = Depends(get_db), user: User = Depends(ge
         other_user = c.seller if c.buyer_id == user.id else c.buyer
         last_message = max(c.messages, key=lambda message: message.sent_at, default=None)
         result.append({"id": c.id, "product_id": c.product_id, "product_title": c.product.title,
+                       "product_status": c.product.status,
                        "other_user_name": other_user.full_name, "buyer_id": c.buyer_id,
                        "seller_id": c.seller_id, "created_at": c.created_at,
                        "last_message": last_message.content if last_message else "Nouvelle conversation",

@@ -43,7 +43,7 @@ function renderStats(stats) {
   const values = [
     ['Utilisateurs', stats.total_users], ['Administrateurs', stats.total_admins],
     ['Étudiants', stats.total_students], ['Annonces', stats.total_products],
-    ['Disponibles', stats.available_products], ['Vendues', stats.sold_products],
+    ['Disponibles', stats.available_products], ['Réservées', stats.reserved_products], ['Vendues', stats.sold_products],
     ['Masquées', stats.hidden_products], ['Signalements en attente', stats.pending_reports]
   ];
   const container = document.getElementById('admin-stats');

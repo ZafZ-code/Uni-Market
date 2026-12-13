@@ -8,7 +8,7 @@ class Product(Base):
     __tablename__ = "products"
     __table_args__ = (
         CheckConstraint("price >= 0", name="ck_products_price_nonnegative"),
-        CheckConstraint("status IN ('available', 'sold', 'hidden')", name="ck_products_status"),
+        CheckConstraint("status IN ('available', 'reserved', 'sold', 'hidden')", name="ck_products_status"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)

@@ -46,8 +46,9 @@ async function loadMyProducts() {
       item.appendChild(details);
       const actions = document.createElement('div');
       actions.className = 'd-flex align-items-center gap-2';
-      const status = product.status === 'available' ? 'Disponible' : product.status === 'sold' ? 'Vendu' : 'Masqué';
-      addText(actions, 'span', status, `badge ${product.status === 'available' ? 'text-bg-success' : 'text-bg-secondary'}`);
+      const statusLabels = { available: 'Disponible', reserved: 'Réservé', sold: 'Vendu', hidden: 'Masqué' };
+      const status = statusLabels[product.status] || 'Inconnu';
+      addText(actions, 'span', status, `badge ${product.status === 'available' ? 'text-bg-success' : product.status === 'reserved' ? 'text-bg-warning' : 'text-bg-secondary'}`);
       const view = document.createElement('a');
       view.href = `detail.html?id=${encodeURIComponent(product.id)}`;
       view.className = 'btn btn-sm btn-outline-primary';

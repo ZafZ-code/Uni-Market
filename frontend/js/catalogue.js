@@ -44,10 +44,10 @@ function makeCard(product) {
   photo.addEventListener('error', () => { photo.hidden = true; }, { once: true });
   media.appendChild(photo);
 
-  if (product.status === 'sold') {
+  if (product.status === 'sold' || product.status === 'reserved') {
     const badge = document.createElement('span');
-    badge.className = 'um-badge um-badge-sold';
-    badge.textContent = 'Vendu';
+    badge.className = `um-badge ${product.status === 'sold' ? 'um-badge-sold' : 'um-badge-reserved'}`;
+    badge.textContent = product.status === 'sold' ? 'Vendu' : 'Réservé';
     media.appendChild(badge);
   }
 

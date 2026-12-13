@@ -7,7 +7,7 @@ class ProductInput(BaseModel):
     price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     category_id: int = Field(gt=0)
 class ProductStatusInput(BaseModel):
-    status: str = Field(pattern="^(available|sold|hidden)$")
+    status: str = Field(pattern="^(available|reserved|sold|hidden)$")
 class ProductOutput(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

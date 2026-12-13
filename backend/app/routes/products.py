@@ -11,7 +11,7 @@ from app.utils.file_upload import save_image
 from app.utils.responses import product_data
 router = APIRouter(prefix="/api/products", tags=["products"])
 @router.get("")
-def products(q: str = "", category_id: int | None = Query(default=None, ge=1), min_price: Decimal | None = Query(default=None, ge=0), max_price: Decimal | None = Query(default=None, ge=0), status: str = Query(default="available", pattern="^(available|sold|hidden)?$"), sort: str = Query(default="created_desc", pattern="^(created_desc|date_desc|price_asc|price_desc)$"), page: int = Query(1, ge=1), per_page: int = Query(24, ge=1, le=100), db: Session = Depends(get_db), user: User | None = Depends(get_optional_user)):
+def products(q: str = "", category_id: int | None = Query(default=None, ge=1), min_price: Decimal | None = Query(default=None, ge=0), max_price: Decimal | None = Query(default=None, ge=0), status: str = Query(default="available", pattern="^(available|reserved|sold|hidden)?$"), sort: str = Query(default="created_desc", pattern="^(created_desc|date_desc|price_asc|price_desc)$"), page: int = Query(1, ge=1), per_page: int = Query(24, ge=1, le=100), db: Session = Depends(get_db), user: User | None = Depends(get_optional_user)):
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(422, "Le prix minimum doit être inférieur ou égal au prix maximum")
     if status == "hidden" and (user is None or user.role != "admin"):

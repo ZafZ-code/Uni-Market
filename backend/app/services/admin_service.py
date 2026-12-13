@@ -13,6 +13,7 @@ def dashboard_stats(db: Session):
         "total_students": db.scalar(select(func.count()).select_from(User).where(User.role == "student")) or 0,
         "total_products": db.scalar(select(func.count()).select_from(Product)) or 0,
         "available_products": db.scalar(select(func.count()).select_from(Product).where(Product.status == "available")) or 0,
+        "reserved_products": db.scalar(select(func.count()).select_from(Product).where(Product.status == "reserved")) or 0,
         "sold_products": db.scalar(select(func.count()).select_from(Product).where(Product.status == "sold")) or 0,
         "hidden_products": db.scalar(select(func.count()).select_from(Product).where(Product.status == "hidden")) or 0,
         "pending_reports": db.scalar(select(func.count()).select_from(Report).where(Report.status == "pending")) or 0,
