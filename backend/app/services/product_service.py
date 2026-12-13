@@ -16,6 +16,24 @@ def create_product(db: Session, user_id: int, data: dict, image_paths: list[str]
     product = add_product(db, product)
     return get_product(db, product.id)
 
+def update_product(db: Session, product_id: int, user_id: int, data: dict, image_paths: list[str] | None = None):
+    product = get_product(db, product_id)
+    if not product:
+        raise HTTPException(404, "Annonce introuvable")
+    if product.user_id != user_id:
+        raise HTTPException(403, "Action réservée au vendeur")
+    if not get_category(db, data["category_id"]):
+        raise HTTPException(404, "Catégorie introuvable")
+    product.title = data["title"]
+    product.description = data["description"]
+    product.price = data["price"]
+    product.category_id = data["category_id"]
+    if image_paths:
+        product.image_path = image_paths[0]
+        product.images = [ProductImage(image_path=path) for path in image_paths]
+    db.commit()
+    return get_product(db, product.id)
+
 def update_status(db: Session, product_id: int, user_id: int, role: str, new_status: str):
     product = get_product(db, product_id)
     if not product: raise HTTPException(404, "Annonce introuvable")

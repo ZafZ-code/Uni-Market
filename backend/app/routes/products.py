@@ -5,7 +5,7 @@ from app.database import get_db
 from app.models.user import User
 from app.repositories.product_repository import get_product
 from app.schemas.product_schema import ProductStatusInput
-from app.services.product_service import create_product, delete_product, list_products, update_status
+from app.services.product_service import create_product, delete_product, list_products, update_product, update_status
 from app.utils.decorators import get_current_user, get_optional_user
 from app.utils.file_upload import save_image
 from app.utils.responses import product_data
@@ -33,6 +33,20 @@ async def publish(title: str = Form(min_length=3, max_length=180), description: 
         raise HTTPException(422, "Le titre doit faire au moins 3 caractères et la description au moins 20 caractères")
     image_paths = [await save_image(image) for image in images]
     product = create_product(db, user.id, {"title": title, "description": description, "price": price, "category_id": category_id}, image_paths)
+    return product_data(product)
+@router.put("/{product_id}")
+async def edit_product(product_id: int, title: str = Form(min_length=3, max_length=180), description: str = Form(min_length=20, max_length=10000), price: Decimal = Form(ge=0), category_id: int = Form(gt=0), images: list[UploadFile] | None = File(default=None, max_length=5), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    title = title.strip()
+    description = description.strip()
+    if len(title) < 3 or len(description) < 20:
+        raise HTTPException(422, "Le titre doit faire au moins 3 caractères et la description au moins 20 caractères")
+    existing = get_product(db, product_id)
+    if not existing:
+        raise HTTPException(404, "Annonce introuvable")
+    if existing.user_id != user.id:
+        raise HTTPException(403, "Action réservée au vendeur")
+    image_paths = [await save_image(image) for image in images or []]
+    product = update_product(db, product_id, user.id, {"title": title, "description": description, "price": price, "category_id": category_id}, image_paths or None)
     return product_data(product)
 @router.patch("/{product_id}/status")
 def status_update(product_id: int, body: ProductStatusInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):

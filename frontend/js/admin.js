@@ -4,6 +4,8 @@ const adminProductsBody = document.getElementById('admin-products');
 const adminReportsList = document.getElementById('admin-reports');
 const adminCategoryForm = document.querySelector('#t-cats form');
 let currentAdmin = null;
+let editingCategoryId = null;
+let adminCategories = [];
 
 async function adminRequest(path, options = {}) {
   if (!UM.token) throw new Error('Connectez-vous avec un compte administrateur.');
@@ -102,6 +104,7 @@ function renderUsers(users) {
 }
 
 function renderCategories(categories) {
+  adminCategories = categories;
   adminCategoriesList.replaceChildren();
   categories.forEach(category => {
     const item = document.createElement('li');
@@ -117,7 +120,11 @@ function renderCategories(categories) {
       label.appendChild(description);
     }
     item.appendChild(label);
-    item.appendChild(makeButton('Supprimer', 'btn btn-sm btn-outline-danger', { categoryId: category.id }));
+    const actions = document.createElement('div');
+    actions.className = 'd-flex gap-2';
+    actions.appendChild(makeButton('Modifier', 'btn btn-sm btn-outline-primary', { editCategoryId: category.id }));
+    actions.appendChild(makeButton('Supprimer', 'btn btn-sm btn-outline-danger', { categoryId: category.id }));
+    item.appendChild(actions);
     adminCategoriesList.appendChild(item);
   });
   document.getElementById('admin-categories-count').textContent = String(categories.length);
@@ -207,6 +214,19 @@ adminUsersBody.addEventListener('click', async event => {
 });
 
 adminCategoriesList.addEventListener('click', async event => {
+  const editButton = event.target.closest('button[data-edit-category-id]');
+  if (editButton) {
+    const category = adminCategories.find(item => String(item.id) === editButton.dataset.editCategoryId);
+    if (!category) return;
+    editingCategoryId = category.id;
+    adminCategoryForm.elements.name.value = category.name;
+    adminCategoryForm.elements.description.value = category.description || '';
+    adminCategoryForm.querySelector('[type="submit"]').textContent = 'Enregistrer';
+    document.getElementById('cat-cancel-wrap').classList.remove('d-none');
+    adminCategoryForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    adminCategoryForm.elements.name.focus();
+    return;
+  }
   const button = event.target.closest('button[data-category-id]');
   if (!button || !confirm('Supprimer cette catégorie ?')) return;
   button.disabled = true;
@@ -220,6 +240,16 @@ adminCategoriesList.addEventListener('click', async event => {
   }
 });
 
+function resetCategoryForm() {
+  editingCategoryId = null;
+  adminCategoryForm.reset();
+  adminCategoryForm.classList.remove('was-validated');
+  adminCategoryForm.querySelector('[type="submit"]').textContent = 'Ajouter';
+  document.getElementById('cat-cancel-wrap').classList.add('d-none');
+}
+
+document.getElementById('cat-cancel').addEventListener('click', resetCategoryForm);
+
 adminCategoryForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (!adminCategoryForm.checkValidity()) return;
@@ -227,12 +257,13 @@ adminCategoryForm.addEventListener('submit', async event => {
   submit.disabled = true;
   const values = new FormData(adminCategoryForm);
   try {
-    await adminRequest('/admin/categories', {
-      method: 'POST',
+    const isEditing = editingCategoryId !== null;
+    await adminRequest(isEditing ? `/admin/categories/${editingCategoryId}` : '/admin/categories', {
+      method: isEditing ? 'PATCH' : 'POST',
       body: JSON.stringify({ name: values.get('name'), description: values.get('description') || null })
     });
-    UM.toast('Catégorie créée.');
-    adminCategoryForm.reset();
+    UM.toast(isEditing ? 'Catégorie modifiée.' : 'Catégorie créée.');
+    resetCategoryForm();
     await loadAdmin();
   } catch (error) {
     UM.toast(error.message);
