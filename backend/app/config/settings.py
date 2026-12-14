@@ -13,7 +13,7 @@ class Settings:
     mysql_database = os.getenv("MYSQL_DATABASE", "uni_market")
     mysql_user = os.getenv("MYSQL_USER", "root")
     mysql_password = os.getenv("MYSQL_PASSWORD", "")
-    token_secret = os.getenv("TOKEN_SECRET", "change-this-development-secret")
+    token_secret = os.environ["TOKEN_SECRET"]
     token_expiry_seconds = int(os.getenv("TOKEN_EXPIRY_SECONDS", "604800"))
     cors_origins = [x.strip() for x in os.getenv("CORS_ORIGINS", "http://127.0.0.1:5500,http://localhost:5500").split(",") if x.strip()]
     upload_dir = Path(os.getenv("UPLOAD_DIR", str(BACKEND_DIR / "app" / "static" / "uploads")))
