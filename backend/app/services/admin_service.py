@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.models.report import Report
 from app.models.product import Product
 from app.models.user import User
@@ -45,7 +45,9 @@ def set_user_active(db: Session, user_id: int, active: bool):
     db.commit()
     db.refresh(user)
     return user
-def reports(db: Session): return db.scalars(select(Report).order_by(Report.created_at.desc())).all()
+def reports(db: Session):
+    stmt = select(Report).options(joinedload(Report.product), joinedload(Report.reporter)).order_by(Report.created_at.desc())
+    return db.scalars(stmt).all()
 def create_report(db: Session, product_id: int, reporter_id: int, reason: str):
     if not db.get(Product, product_id): raise HTTPException(404, "Annonce introuvable")
     report = Report(product_id=product_id, reporter_id=reporter_id, reason=reason.strip())

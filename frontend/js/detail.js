@@ -14,6 +14,10 @@ const productStatusControl = document.querySelector('[data-product-status-contro
 const productStatusSelect = document.getElementById('detail-product-status');
 const productStatusButton = document.querySelector('[data-save-product-status]');
 const productStatusFeedback = document.querySelector('[data-product-status-feedback]');
+const reportForm = document.getElementById('report-form');
+const reportError = document.getElementById('report-error');
+const reportFeedback = document.getElementById('report-feedback');
+const reportModal = document.getElementById('reportModal');
 let loadedProduct = null;
 let isSeller = false;
 
@@ -279,3 +283,62 @@ contactButton?.addEventListener('click', async () => {
 });
 
 loadProduct();
+
+function showReportError(message, includeLoginLink = false) {
+  reportError.replaceChildren(document.createTextNode(message));
+  if (includeLoginLink) {
+    const loginLink = document.createElement('a');
+    loginLink.href = `login.html?next=${encodeURIComponent(location.href)}`;
+    loginLink.className = 'alert-link ms-1';
+    loginLink.textContent = 'Se connecter';
+    reportError.appendChild(loginLink);
+  }
+  reportError.classList.remove('d-none');
+}
+
+reportForm?.addEventListener('submit', async event => {
+  event.preventDefault();
+  event.stopPropagation();
+  reportError.classList.add('d-none');
+  reportForm.classList.add('was-validated');
+  if (!reportForm.checkValidity()) return;
+
+  if (!UM.token) {
+    showReportError('Connectez-vous pour envoyer un signalement.', true);
+    return;
+  }
+  if (!loadedProduct) {
+    showReportError('L’annonce n’est pas encore chargée. Réessayez dans un instant.');
+    return;
+  }
+
+  const submit = reportForm.querySelector('[type="submit"]');
+  submit.disabled = true;
+  reportError.classList.add('d-none');
+  try {
+    const response = await fetch(`${UM.apiBase}/reports?product_id=${encodeURIComponent(loadedProduct.id)}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${UM.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: reportForm.elements.reason.value.trim() })
+    });
+    const result = await response.json();
+    if (!response.ok && response.status === 401) {
+      showReportError('Votre session a expiré. Reconnectez-vous pour envoyer ce signalement.', true);
+      return;
+    }
+    if (!response.ok) throw new Error(result.error?.message || result.detail || 'Envoi du signalement impossible.');
+
+    reportForm.reset();
+    reportForm.classList.remove('was-validated');
+    reportError.classList.add('d-none');
+    bootstrap.Modal.getOrCreateInstance(reportModal).hide();
+    const success = document.createElement('div');
+    success.className = 'alert alert-success mb-0';
+    success.textContent = 'Votre signalement a bien été envoyé à l’administration.';
+    reportFeedback.replaceChildren(success);
+  } catch (error) {
+    showReportError(error.message || 'Envoi du signalement impossible.');
+  } finally {
+    submit.disabled = false;
+  }
+});

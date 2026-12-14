@@ -150,13 +150,30 @@ function renderProducts(products) {
 
 function renderReports(reports) {
   adminReportsList.replaceChildren();
+  document.getElementById('admin-reports-count').textContent = String(reports.length);
+  if (!reports.length) {
+    const empty = document.createElement('li');
+    empty.className = 'list-group-item text-muted';
+    empty.textContent = 'Aucun signalement pour le moment.';
+    adminReportsList.appendChild(empty);
+    return;
+  }
+
   reports.forEach(report => {
     const item = document.createElement('li');
-    item.className = 'list-group-item d-flex justify-content-between align-items-start gap-3';
-    const text = document.createElement('span');
+    item.className = 'list-group-item d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3';
+    const text = document.createElement('div');
     const title = document.createElement('strong');
-    title.textContent = `Annonce #${report.product_id} · `;
-    text.append(title, document.createTextNode(report.reason));
+    title.className = 'd-block';
+    title.textContent = report.product_title || `Annonce #${report.product_id}`;
+    const meta = document.createElement('small');
+    meta.className = 'd-block text-muted mb-1';
+    const reportedAt = report.created_at ? new Date(report.created_at).toLocaleString('fr-FR') : '';
+    meta.textContent = `Signalé par ${report.reporter_name || `utilisateur #${report.reporter_id}`}${report.reporter_email ? ` (${report.reporter_email})` : ''}${reportedAt ? ` · ${reportedAt}` : ''}`;
+    const reason = document.createElement('p');
+    reason.className = 'mb-0';
+    reason.textContent = report.reason;
+    text.append(title, meta, reason);
     item.appendChild(text);
     if (report.status === 'pending') {
       item.appendChild(makeButton('Résoudre', 'btn btn-sm btn-outline-success', { reportId: report.id }));
@@ -300,6 +317,22 @@ adminReportsList.addEventListener('click', async event => {
     await loadAdmin();
   } catch (error) {
     UM.toast(error.message);
+    button.disabled = false;
+  }
+});
+
+document.getElementById('refresh-admin-reports').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const [reports, stats] = await Promise.all([
+      adminRequest('/admin/reports'), adminRequest('/admin/stats')
+    ]);
+    renderReports(reports);
+    renderStats(stats);
+  } catch (error) {
+    UM.toast(error.message || 'Impossible d’actualiser les signalements.');
+  } finally {
     button.disabled = false;
   }
 });

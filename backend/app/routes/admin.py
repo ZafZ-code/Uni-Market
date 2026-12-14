@@ -47,7 +47,10 @@ def edit_category(category_id: int, body: CategoryInput, _admin: User = Depends(
     return {"id": item.id, "name": item.name, "description": item.description}
 @router.get("/admin/reports")
 def list_reports(_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return [{"id": r.id, "product_id": r.product_id, "reporter_id": r.reporter_id, "reason": r.reason, "status": r.status, "created_at": r.created_at} for r in reports(db)]
+    return [{"id": r.id, "product_id": r.product_id, "product_title": r.product.title,
+             "reporter_id": r.reporter_id, "reporter_name": r.reporter.full_name,
+             "reporter_email": r.reporter.email, "reason": r.reason,
+             "status": r.status, "created_at": r.created_at} for r in reports(db)]
 @router.patch("/admin/reports/{report_id}")
 def moderate_report(report_id: int, body: ReportStatusInput, _admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     r = update_report(db, report_id, body.status); return {"id": r.id, "status": r.status}
